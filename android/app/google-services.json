@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "733528211565",
+    "project_id": "dapur-bisnis-c9c37",
+    "storage_bucket": "dapur-bisnis-c9c37.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:733528211565:android:58d17dcb228f7c52ed3f64",
+        "android_client_info": {
+          "package_name": "com.example.dapur_bisnis"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxCwn-VbSwAmlVMHlMs5GQFVtU4GlNs_c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
