@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart'; // <--- PENTING: Harus ada ini
+import '../../../../core/utils/currency_formatter.dart';
 
 class ItemBahanTabel extends StatelessWidget {
   final Map<String, dynamic> data;
@@ -14,33 +17,42 @@ class ItemBahanTabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // KUNCI 1: Buat format Indonesia (titik) untuk kolom abu-abu
+    final currencyFormat = NumberFormat.decimalPattern('id');
+
     return Padding(
-      // Padding vertikal dikecilkan jadi 1.0 supaya antar baris rapat sempurna
       padding: const EdgeInsets.symmetric(vertical: 1.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           _buildBox(120, "Nama", (v) => data['bahan'] = v),
+          const SizedBox(width: 4),
           _buildBox(70, "0", (v) {
             data['jmlPakai'] = double.tryParse(v) ?? 0.0;
             onUpdate();
           }, isNomor: true),
+          const SizedBox(width: 4),
+          // KUNCI 2: Ganti hint jadi 'g'
           _buildBox(60, "g", (v) => data['satuanPakai'] = v),
+          const SizedBox(width: 4),
           _buildBox(90, "Rp", (v) {
             data['totalHarga'] = double.tryParse(v) ?? 0.0;
             onUpdate();
           }, isNomor: true),
+          const SizedBox(width: 4),
           _buildBox(70, "0", (v) {
             data['jmlBeli'] = double.tryParse(v) ?? 0.0;
             onUpdate();
           }, isNomor: true),
+          const SizedBox(width: 4),
+          // KUNCI 3: Ganti hint jadi 'kg'
           _buildBox(60, "kg", (v) => data['satuanBeli'] = v),
+          const SizedBox(width: 4),
 
-          // Kolom Read-only (Warna Abu-abu)
+          // KUNCI 4: Gunakan currencyFormat.format() biar muncul titik
           Container(
             width: 110,
             height: 36,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               color: const Color(0xFFF1F3F4),
               borderRadius: BorderRadius.circular(6),
@@ -48,7 +60,7 @@ class ItemBahanTabel extends StatelessWidget {
             ),
             child: Center(
               child: Text(
-                "Rp ${data['biayaPerProduk'].toStringAsFixed(0)}",
+                "Rp ${currencyFormat.format(data['biayaPerProduk'])}",
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
@@ -56,12 +68,13 @@ class ItemBahanTabel extends StatelessWidget {
               ),
             ),
           ),
-
-          // Tombol Hapus yang dipres ukurannya
-          SizedBox(
-            width: 30,
-            child: InkWell(
-              onTap: onHapus,
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: onHapus,
+            child: Container(
+              width: 28,
+              height: 36,
+              alignment: Alignment.center,
               child: const Icon(Icons.close, color: Colors.red, size: 18),
             ),
           ),
@@ -79,24 +92,29 @@ class ItemBahanTabel extends StatelessWidget {
     return Container(
       width: width,
       height: 36,
-      margin: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: Colors.grey.shade300),
       ),
       child: TextField(
-        onChanged: onChanged,
+        onChanged: (val) {
+          String clean = val.replaceAll('.', '');
+          onChanged(clean);
+        },
         keyboardType: isNomor ? TextInputType.number : TextInputType.text,
-        style: const TextStyle(fontSize: 11), // Font diperkecil dikit biar lega
-        textAlignVertical:
-            TextAlignVertical.center, // Teks rata tengah vertikal
+        inputFormatters: isNomor
+            ? [FilteringTextInputFormatter.digitsOnly, CurrencyInputFormatter()]
+            : [],
+        style: const TextStyle(fontSize: 11),
+        textAlignVertical: TextAlignVertical.center,
         decoration: InputDecoration(
           hintText: hint,
-          isDense: true, // Biar TextField lebih ramping
+          hintStyle: const TextStyle(fontSize: 10, color: Colors.grey),
+          isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 8,
-            vertical: 10, // Sesuaikan ini kalau teks belum rata tengah
+            vertical: 10,
           ),
           border: InputBorder.none,
         ),
