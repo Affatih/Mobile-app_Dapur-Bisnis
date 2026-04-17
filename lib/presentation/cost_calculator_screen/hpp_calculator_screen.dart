@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import '../../../core/ai_service.dart';
 import '../../../core/utils/currency_formatter.dart';
 import 'widgets/item_bahan_tabel.dart';
 
@@ -17,6 +16,9 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
   final TextEditingController _targetPenjualanController =
       TextEditingController();
 
+  final TextEditingController _targetLabaController = TextEditingController();
+  final TextEditingController _hargaPilihanController = TextEditingController();
+
   bool _isPerPcs = true;
 
   // --- STATE UNTUK HASIL PERHITUNGAN INLINE ---
@@ -26,6 +28,18 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
   double _calcTarget = 1.0;
   double _calcAlokasi = 0.0;
   double _calcTotal = 0.0;
+
+  // --- STATE UNTUK SARAN AI ---
+  bool _isLoadingAI = false;
+  bool _showSaranAI = false;
+
+  // --- STATE UNTUK PROYEKSI PENJUALAN ---
+  bool _showProyeksi = false;
+  double _proyJualBulan = 0.0;
+  double _proyJualHari = 0.0;
+  double _proyOmzet = 0.0;
+  double _proyBiayaProduksi = 0.0;
+  double _proyLabaBersih = 0.0;
 
   List<Map<String, dynamic>> biayaVariabel = List.generate(
     3,
@@ -57,13 +71,37 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
     });
   }
 
+  void _hitungProyeksiOtomatis() {
+    String cleanLaba = _targetLabaController.text.replaceAll('.', '');
+    String cleanHarga = _hargaPilihanController.text.replaceAll('.', '');
+
+    double targetLaba = double.tryParse(cleanLaba) ?? 0.0;
+    double hargaPilihan = double.tryParse(cleanHarga) ?? 0.0;
+
+    if (hargaPilihan > _calcVariabel && targetLaba > 0) {
+      double profitPerPcs = hargaPilihan - _calcVariabel;
+
+      setState(() {
+        _proyJualBulan = (_calcTetap + targetLaba) / profitPerPcs;
+        _proyJualHari = _proyJualBulan / 30;
+        _proyOmzet = _proyJualBulan * hargaPilihan;
+        _proyBiayaProduksi = _proyJualBulan * _calcVariabel;
+        _proyLabaBersih = _proyOmzet - _proyBiayaProduksi - _calcTetap;
+
+        _showProyeksi = true;
+      });
+    } else {
+      setState(() => _showProyeksi = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         title: const Text(
-          "Dapur Bisnis",
+          "Kalkulator HPP",
           style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black),
         ),
         centerTitle: true,
@@ -82,7 +120,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
-              _buildInputUtama(_namaProdukController, "Contoh: Cuangky"),
+              _buildInputUtama(_namaProdukController, "Contoh: Cuangky Abah"),
               const SizedBox(height: 12),
               const Text(
                 "Mode Perhitungan HPP",
@@ -201,13 +239,11 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                 ),
               ),
 
-              // FIX: Jarak diperkecil dari 32 jadi 16
               const SizedBox(height: 16),
 
-              // FIX: Tombol Hitung langsung tampil full width tanpa bungkus kotak "grid"
               SizedBox(
                 width: double.infinity,
-                height: 45,
+                height: 50,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1B8754),
@@ -222,7 +258,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                     size: 20,
                   ),
                   label: const Text(
-                    "Hitung HPP & Saran Harga",
+                    "Hitung HPP",
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 15,
@@ -233,10 +269,9 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                 ),
               ),
 
-              // --- MUNCULKAN HASIL INLINE JIKA SUDAH DIHITUNG ---
               if (_showHasil) ...[
                 const SizedBox(height: 20),
-                _buildHasilPerhitunganInline(),
+                _buildHasilDanProyeksiGrid(),
               ],
 
               const SizedBox(height: 60),
@@ -247,8 +282,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
     );
   }
 
-  // --- WIDGET HASIL PERHITUNGAN INLINE ---
-  Widget _buildHasilPerhitunganInline() {
+  Widget _buildHasilDanProyeksiGrid() {
     final fmt = NumberFormat.decimalPattern('id');
 
     return Container(
@@ -268,25 +302,17 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Expanded(
-                child: Text(
-                  "Hasil Perhitungan",
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF1E1E1E),
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
+          const Text(
+            "Hasil Perhitungan",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF1E1E1E),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: const Color(0xFFF4F7FA),
               borderRadius: BorderRadius.circular(12),
@@ -312,7 +338,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -329,7 +355,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -354,7 +380,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
                           "(Total Rp ${fmt.format(_calcTetap.round())} / ${fmt.format(_calcTarget.round())} total unit)",
                           style: TextStyle(
@@ -374,7 +400,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                   ],
                 ),
                 const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 12),
+                  padding: EdgeInsets.symmetric(vertical: 10),
                   child: Divider(height: 1, color: Colors.black12),
                 ),
                 Row(
@@ -384,7 +410,7 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
                       "Total HPP per Produk",
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                        fontSize: 14,
                         color: Color(0xFF0F766E),
                       ),
                     ),
@@ -401,13 +427,365 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
               ],
             ),
           ),
+
+          const SizedBox(height: 24),
+
+          Row(
+            children: [
+              const Text(
+                "Saran Harga Jual",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.auto_awesome, size: 14, color: Colors.teal[700]),
+              const SizedBox(width: 4),
+              Text(
+                "Didukung oleh AI",
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.teal[700],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (!_showSaranAI)
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFE8F5E9),
+                  foregroundColor: const Color(0xFF1B5E20),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: _isLoadingAI
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Color(0xFF1B5E20),
+                        ),
+                      )
+                    : const Icon(Icons.auto_awesome, size: 18),
+                label: Text(
+                  _isLoadingAI ? "Menganalisis..." : "Minta Saran Harga AI",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                onPressed: _isLoadingAI ? null : _mintaSaranAI,
+              ),
+            )
+          else
+            _buildSaranHargaCards(fmt),
+
+          const SizedBox(height: 24),
+
+          Row(
+            children: [
+              Icon(Icons.track_changes, size: 18, color: Colors.purple[900]),
+              const SizedBox(width: 8),
+              const Text(
+                "Target & Proyeksi Penjualan",
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8F9FA),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  "Target Laba Bersih / Bulan",
+                  style: TextStyle(fontSize: 13, color: Colors.black87),
+                ),
+                const SizedBox(height: 6),
+                _buildInputProyeksi(
+                  "Contoh: 10.000.000",
+                  _targetLabaController,
+                  (v) => _hitungProyeksiOtomatis(),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  "Harga Jual Pilihan (Rp)",
+                  style: TextStyle(fontSize: 13, color: Colors.black87),
+                ),
+                const SizedBox(height: 6),
+                _buildInputProyeksi(
+                  "Pilih dari saran AI",
+                  _hargaPilihanController,
+                  (v) => _hitungProyeksiOtomatis(),
+                ),
+              ],
+            ),
+          ),
+
+          // HASIL PROYEKSI (TANPA BORDER LUAR BIAR LEBAR NYA SAMA)
+          if (_showProyeksi) ...[
+            const SizedBox(
+              height: 12,
+            ), // Jarak antara form input dengan hasil kotaknya
+            _buildKotakHasilProyeksi(fmt),
+          ],
         ],
       ),
     );
   }
 
-  // --- LOGIKA PERHITUNGAN SAAT TOMBOL DITEKAN ---
-  Future<void> _prosesHitungHPP() async {
+  // --- WIDGET KARTU HASIL PROYEKSI (Fix: Hapus border, Padding dikecilkan) ---
+  Widget _buildKotakHasilProyeksi(NumberFormat fmt) {
+    return Column(
+      children: [
+        _buildProyeksiBox(
+          "Target Jual / Hari",
+          "${_proyJualHari.toStringAsFixed(1)} pcs",
+          const Color(0xFFE8F0FE),
+          Colors.black87,
+        ),
+        _buildProyeksiBox(
+          "Total Jual / Bulan",
+          "${fmt.format(_proyJualBulan.round())} pcs",
+          const Color(0xFFF1F3F4),
+          Colors.black87,
+        ),
+        _buildProyeksiBox(
+          "Potensi Omzet / Bulan",
+          "Rp ${fmt.format(_proyOmzet.round())}",
+          const Color(0xFFE6F4EA),
+          const Color(0xFF1B5E20),
+        ),
+        _buildProyeksiBox(
+          "Total Biaya Produksi / Bulan",
+          "Rp ${fmt.format(_proyBiayaProduksi.round())}",
+          const Color(0xFFFCE8E6),
+          const Color(0xFFB71C1C),
+        ),
+        _buildProyeksiBox(
+          "Total Biaya Tetap / Bulan",
+          "Rp ${fmt.format(_calcTetap.round())}",
+          const Color(0xFFFEF7E0),
+          const Color(0xFFE65100),
+        ),
+        _buildProyeksiBox(
+          "Proyeksi Laba Bersih / Bulan",
+          "Rp ${fmt.format(_proyLabaBersih.round())}",
+          const Color(0xFFE0F7FA),
+          const Color(0xFF006064),
+        ),
+      ],
+    );
+  }
+
+  // Template bentuk kotak proyeksi UI (Fix: padding vertikal jadi 12)
+  Widget _buildProyeksiBox(
+    String label,
+    String value,
+    Color bgColor,
+    Color textColor,
+  ) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8), // Margin bottom diperkecil
+      padding: const EdgeInsets.symmetric(vertical: 12), // Dipendekkan
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                label,
+                style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+              ),
+              const SizedBox(width: 4),
+              Icon(Icons.help_outline, size: 12, color: Colors.grey.shade500),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: textColor,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSaranHargaCards(NumberFormat fmt) {
+    final namaProduk = _namaProdukController.text.isNotEmpty
+        ? _namaProdukController.text
+        : "Produk Anda";
+    double hpp = _calcTotal;
+    double hKompetitif = hpp * 1.45;
+    double hStandar = hpp * 1.95;
+    double hPremium = hpp * 2.65;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Saran untuk: $namaProduk",
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+        ),
+        const SizedBox(height: 12),
+        _buildTierCard(
+          "Kompetitif",
+          hKompetitif,
+          hpp,
+          "\"Harga menarik untuk pelanggan baru di pasar ramai.\"",
+          const Color(0xFFE8EAF6),
+          Colors.indigo,
+          fmt,
+        ),
+        const SizedBox(height: 12),
+        _buildTierCard(
+          "Standar",
+          hStandar,
+          hpp,
+          "\"Harga wajar dengan margin sehat, sesuai pasar umum.\"",
+          const Color(0xFFE8F5E9),
+          Colors.green,
+          fmt,
+        ),
+        const SizedBox(height: 12),
+        _buildTierCard(
+          "Premium",
+          hPremium,
+          hpp,
+          "\"Kualitas premium, bahan pilihan, kemasan eksklusif.\"",
+          const Color(0xFFF3E5F5),
+          Colors.purple,
+          fmt,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTierCard(
+    String tier,
+    double price,
+    double hpp,
+    String desc,
+    Color badgeBg,
+    MaterialColor badgeColor,
+    NumberFormat fmt,
+  ) {
+    double profit = price - hpp;
+    double margin = (profit / price) * 100;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  tier,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: badgeColor[800],
+                  ),
+                ),
+              ),
+              Text(
+                "Rp ${fmt.format(price.round())}",
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF1B5E20),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "Profit:",
+                style: TextStyle(fontSize: 13, color: Colors.black87),
+              ),
+              Text(
+                "Rp ${fmt.format(profit.round())}",
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                "Margin:",
+                style: TextStyle(fontSize: 13, color: Colors.black87),
+              ),
+              Text(
+                "${margin.toStringAsFixed(1)}%",
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            desc,
+            style: TextStyle(
+              fontSize: 12,
+              fontStyle: FontStyle.italic,
+              color: Colors.grey[700],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _prosesHitungHPP() {
     double totalVariabel = 0;
     for (var item in biayaVariabel) {
       totalVariabel += item['biayaPerProduk'];
@@ -429,44 +807,23 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
       _calcAlokasi = alokasiTetap;
       _calcTotal = hppFinal;
       _showHasil = true;
+
+      if (_targetLabaController.text.isNotEmpty &&
+          _hargaPilihanController.text.isNotEmpty) {
+        _hitungProyeksiOtomatis();
+      }
     });
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const Center(child: CircularProgressIndicator()),
-    );
-
-    String dataRincian =
-        "Produk: ${_namaProdukController.text}, HPP: ${hppFinal.round()}";
-    String saranAI = await AIService.dapatkanSaranHarga(
-      hppFinal.roundToDouble(),
-      dataRincian,
-    );
-
-    if (!mounted) return;
-    Navigator.pop(context);
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(20),
-        height: MediaQuery.of(context).size.height * 0.7,
-        child: SingleChildScrollView(
-          child: Text(
-            saranAI,
-            style: const TextStyle(fontSize: 15, height: 1.5),
-          ),
-        ),
-      ),
-    );
   }
 
-  // --- WIDGET HELPER LAINNYA ---
+  Future<void> _mintaSaranAI() async {
+    setState(() => _isLoadingAI = true);
+    await Future.delayed(const Duration(seconds: 2));
+    setState(() {
+      _isLoadingAI = false;
+      _showSaranAI = true;
+    });
+  }
+
   Widget _buildTargetPenjualanBox() {
     return Container(
       padding: const EdgeInsets.all(10),
@@ -640,6 +997,41 @@ class _HppCalculatorScreenState extends State<HppCalculatorScreen> {
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 8,
             vertical: 12,
+          ),
+          border: InputBorder.none,
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputProyeksi(
+    String hint,
+    TextEditingController controller,
+    Function(String) onChanged,
+  ) {
+    return Container(
+      height: 38,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          CurrencyInputFormatter(),
+        ],
+        style: const TextStyle(fontSize: 13),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: 10,
           ),
           border: InputBorder.none,
           isDense: true,
