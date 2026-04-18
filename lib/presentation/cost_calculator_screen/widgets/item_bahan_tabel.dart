@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart'; // <--- PENTING: Harus ada ini
+import 'package:intl/intl.dart';
 import '../../../../core/utils/currency_formatter.dart';
 
-class ItemBahanTabel extends StatelessWidget {
+class ItemBahanTabel extends StatefulWidget {
   final Map<String, dynamic> data;
   final VoidCallback onUpdate;
   final VoidCallback onHapus;
@@ -16,8 +16,63 @@ class ItemBahanTabel extends StatelessWidget {
   });
 
   @override
+  State<ItemBahanTabel> createState() => _ItemBahanTabelState();
+}
+
+class _ItemBahanTabelState extends State<ItemBahanTabel> {
+  // Bikin controller buat masing-masing inputan biar nggak amnesia
+  late TextEditingController _bahanCtrl;
+  late TextEditingController _jmlPakaiCtrl;
+  late TextEditingController _satuanPakaiCtrl;
+  late TextEditingController _totalHargaCtrl;
+  late TextEditingController _jmlBeliCtrl;
+  late TextEditingController _satuanBeliCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final fmt = NumberFormat.decimalPattern('id');
+
+    // Tarik data awal (dari AI atau kosong) masukin ke controller
+    _bahanCtrl = TextEditingController(
+      text: widget.data['bahan']?.toString() ?? '',
+    );
+    _jmlPakaiCtrl = TextEditingController(
+      text: widget.data['jmlPakai'] > 0
+          ? widget.data['jmlPakai'].toInt().toString()
+          : '',
+    );
+    _satuanPakaiCtrl = TextEditingController(
+      text: widget.data['satuanPakai']?.toString() ?? '',
+    );
+    _totalHargaCtrl = TextEditingController(
+      text: widget.data['totalHarga'] > 0
+          ? fmt.format(widget.data['totalHarga'])
+          : '',
+    );
+    _jmlBeliCtrl = TextEditingController(
+      text: widget.data['jmlBeli'] > 0
+          ? widget.data['jmlBeli'].toInt().toString()
+          : '',
+    );
+    _satuanBeliCtrl = TextEditingController(
+      text: widget.data['satuanBeli']?.toString() ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _bahanCtrl.dispose();
+    _jmlPakaiCtrl.dispose();
+    _satuanPakaiCtrl.dispose();
+    _totalHargaCtrl.dispose();
+    _jmlBeliCtrl.dispose();
+    _satuanBeliCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    // KUNCI 1: Buat format Indonesia (titik) untuk kolom abu-abu
     final currencyFormat = NumberFormat.decimalPattern('id');
 
     return Padding(
@@ -25,31 +80,62 @@ class ItemBahanTabel extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _buildBox(120, "Nama", (v) => data['bahan'] = v),
+          // Lempar controller ke masing-masing box
+          _buildBox(
+            120,
+            "Nama",
+            (v) => widget.data['bahan'] = v,
+            controller: _bahanCtrl,
+          ),
           const SizedBox(width: 4),
-          _buildBox(70, "0", (v) {
-            data['jmlPakai'] = double.tryParse(v) ?? 0.0;
-            onUpdate();
-          }, isNomor: true),
+          _buildBox(
+            70,
+            "0",
+            (v) {
+              widget.data['jmlPakai'] = double.tryParse(v) ?? 0.0;
+              widget.onUpdate();
+            },
+            isNomor: true,
+            controller: _jmlPakaiCtrl,
+          ),
           const SizedBox(width: 4),
-          // KUNCI 2: Ganti hint jadi 'g'
-          _buildBox(60, "g", (v) => data['satuanPakai'] = v),
+          _buildBox(
+            60,
+            "g",
+            (v) => widget.data['satuanPakai'] = v,
+            controller: _satuanPakaiCtrl,
+          ),
           const SizedBox(width: 4),
-          _buildBox(90, "Rp", (v) {
-            data['totalHarga'] = double.tryParse(v) ?? 0.0;
-            onUpdate();
-          }, isNomor: true),
+          _buildBox(
+            90,
+            "Rp",
+            (v) {
+              widget.data['totalHarga'] = double.tryParse(v) ?? 0.0;
+              widget.onUpdate();
+            },
+            isNomor: true,
+            controller: _totalHargaCtrl,
+          ),
           const SizedBox(width: 4),
-          _buildBox(70, "0", (v) {
-            data['jmlBeli'] = double.tryParse(v) ?? 0.0;
-            onUpdate();
-          }, isNomor: true),
+          _buildBox(
+            70,
+            "0",
+            (v) {
+              widget.data['jmlBeli'] = double.tryParse(v) ?? 0.0;
+              widget.onUpdate();
+            },
+            isNomor: true,
+            controller: _jmlBeliCtrl,
+          ),
           const SizedBox(width: 4),
-          // KUNCI 3: Ganti hint jadi 'kg'
-          _buildBox(60, "kg", (v) => data['satuanBeli'] = v),
+          _buildBox(
+            60,
+            "kg",
+            (v) => widget.data['satuanBeli'] = v,
+            controller: _satuanBeliCtrl,
+          ),
           const SizedBox(width: 4),
 
-          // KUNCI 4: Gunakan currencyFormat.format() biar muncul titik
           Container(
             width: 110,
             height: 36,
@@ -60,7 +146,7 @@ class ItemBahanTabel extends StatelessWidget {
             ),
             child: Center(
               child: Text(
-                "Rp ${currencyFormat.format(data['biayaPerProduk'])}",
+                "Rp ${currencyFormat.format(widget.data['biayaPerProduk'])}",
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
@@ -70,7 +156,7 @@ class ItemBahanTabel extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           InkWell(
-            onTap: onHapus,
+            onTap: widget.onHapus,
             child: Container(
               width: 28,
               height: 36,
@@ -88,6 +174,7 @@ class ItemBahanTabel extends StatelessWidget {
     String hint,
     Function(String) onChanged, {
     bool isNomor = false,
+    TextEditingController? controller, // Controller dilempar ke sini
   }) {
     return Container(
       width: width,
@@ -98,6 +185,7 @@ class ItemBahanTabel extends StatelessWidget {
         border: Border.all(color: Colors.grey.shade300),
       ),
       child: TextField(
+        controller: controller, // Pasang controllernya di TextField
         onChanged: (val) {
           String clean = val.replaceAll('.', '');
           onChanged(clean);
