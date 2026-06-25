@@ -6,6 +6,15 @@ Repositori ini disusun sebagai bentuk luaran praktikum dan pemenuhan tugas Ujian
 
 ---
 
+<img width="244" height="864" alt="image" src="https://github.com/user-attachments/assets/1e02976a-4026-498d-a90d-6cf0f7a3e9ff" />
+<img width="513" height="864" alt="image" src="https://github.com/user-attachments/assets/b999a053-628f-4dd6-b114-dc7fd7828712" />
+<img width="379" height="864" alt="image" src="https://github.com/user-attachments/assets/c07973e0-a946-46a8-a8d9-cc8005241c19" />
+<img width="379" height="864" alt="image" src="https://github.com/user-attachments/assets/872fd834-bf91-4eca-b87b-6dda9d8864eb" />
+
+
+
+
+
 ##  Fitur Utama
 
 - **Kalkulator HPP Terintegrasi:** Sistem perhitungan modal dinamis yang mengakumulasikan parameter biaya variabel (bahan baku produksi) dan alokasi biaya tetap (operasional bulanan).
